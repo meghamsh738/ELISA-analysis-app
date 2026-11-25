@@ -7,6 +7,7 @@ import { fitPolynomial, invertPolyBySearch, type PolyFit } from '../lib/polynomi
 import { fit4pl, invert4pl, type FourPLFit } from '../lib/logistic4pl'
 import { median } from '../lib/stats'
 import { suggestStandardCurveExclusions } from '../lib/stdCurveAutoQc'
+import { ActionGlyph } from '../ActionGlyph'
 
 export type AnalysisTabProps = {
   readerText: string
@@ -483,6 +484,7 @@ export function AnalysisTab({ readerText, onChangeReaderText, wells, onChangeWel
               <span className="badge">Kept: {counts.kept}</span>
               <span className="badge">Outliers: {counts.outliers}</span>
               <button className="ghost" type="button" onClick={copyNetTsv} disabled={!Object.keys(parsed.wells).length}>
+                <ActionGlyph name="copy" />
                 Copy net TSV
               </button>
             </div>
@@ -832,6 +834,7 @@ export function AnalysisTab({ readerText, onChangeReaderText, wells, onChangeWel
               <span className="badge">Wells: {sampleQuant.length}</span>
               <span className="badge">Animals: {sampleSummary.length}</span>
               <button className="ghost" type="button" onClick={copyQuantTsv} disabled={!sampleQuant.length}>
+                <ActionGlyph name="copy" />
                 Copy quantified TSV
               </button>
             </div>

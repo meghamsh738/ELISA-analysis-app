@@ -8,6 +8,7 @@ import {
   wellRange96ColumnMajor,
 } from '../lib/plate96'
 import { guessColumnIndex, parseTableText, type TableText } from '../lib/tableText'
+import { ActionGlyph } from '../ActionGlyph'
 
 const CONTROL_COLORS: Record<WellType, string> = {
   Sample: '#1F5BFF',
@@ -469,6 +470,7 @@ export function LayoutTab({
                 disabled={!Object.keys(wells).length}
                 data-testid="copy-layout-tsv-btn"
               >
+                <ActionGlyph name="copy" />
                 Copy layout TSV
               </button>
             </div>

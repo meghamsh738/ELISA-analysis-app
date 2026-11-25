@@ -386,6 +386,31 @@ tr:last-child th {
   display: grid;
   gap: 18px;
 }
+
+.action-glyph {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
+  vertical-align: -3px;
+  color: currentColor;
+}
+
+.action-glyph svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.next-app button:has(.action-glyph),
+.next-app .file-button:has(.action-glyph) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
 .plate-grid-wrapper {
   overflow: auto;
 }
@@ -621,5 +646,188 @@ footer {
   h3,
   h4 {
     break-after: avoid;
+  }
+}
+/* A plate-reader accent ties the curve, review path and key actions together. */
+.next-app {
+  --tool-accent: #8a5120;
+  --tool-accent-strong: #6f3e16;
+  --tool-accent-soft: rgba(138, 81, 32, .1);
+  --tool-accent-border: rgba(138, 81, 32, .28);
+}
+
+.workflow-nav {
+  background: linear-gradient(160deg, #563a28, #49301f 70%, #332923);
+}
+
+.workflow-nav nav button {
+  border-radius: 9px;
+  transition: background-color 170ms ease, transform 170ms ease, color 170ms ease;
+}
+
+.workflow-nav nav button:hover {
+  transform: translateX(3px);
+}
+
+.workflow-nav button[aria-current='step'] {
+  background: rgba(212, 151, 91, .22);
+  box-shadow: inset 3px 0 #dfa76e;
+}
+
+.tool-title-lockup {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.tool-icon {
+  display: grid;
+  flex: 0 0 50px;
+  width: 50px;
+  height: 50px;
+  place-items: center;
+  color: var(--tool-accent);
+  background: var(--tool-accent-soft);
+  border: 1px solid var(--tool-accent-border);
+  border-radius: 15px;
+}
+
+.tool-icon svg {
+  width: 40px;
+  height: 40px;
+}
+
+.page-header h1 {
+  color: #54371f;
+}
+
+.step-progress {
+  margin: -5px 0 18px;
+  padding: 12px 15px;
+  border: 1px solid var(--tool-accent-border);
+  border-radius: 9px;
+  background: linear-gradient(100deg, var(--tool-accent-soft), rgba(255, 255, 255, .85) 75%);
+}
+
+.step-progress-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: #6d472b;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.step-progress-track,
+.workflow-progress-track {
+  overflow: hidden;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(102, 70, 44, .14);
+}
+
+.step-progress-track span,
+.workflow-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #8a5120, #d39a5b);
+  transition: width 240ms ease;
+}
+
+.next-app main > .step-progress + .experiment-bar {
+  padding: 12px 0 16px;
+  margin-bottom: 20px;
+}
+
+.next-app main > section,
+.next-app main > .grid-2 > section {
+  border-color: rgba(138, 81, 32, .16);
+  box-shadow: 0 5px 19px rgba(64, 42, 25, .045);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.next-app main > section:focus-within,
+.next-app main > .grid-2 > section:focus-within {
+  border-color: var(--tool-accent-border);
+  box-shadow: 0 8px 26px rgba(138, 81, 32, .08);
+}
+
+.next-app main button,
+.next-app main .file-button {
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease,
+    box-shadow 150ms ease, transform 150ms ease;
+}
+
+.next-app main button:active:not(:disabled),
+.next-app main .file-button:active {
+  transform: translateY(1px);
+}
+
+.next-app main button.primary,
+.next-app main button[aria-pressed='true'] {
+  background-color: var(--tool-accent);
+  border-color: var(--tool-accent);
+}
+
+.next-app main button.primary:hover:not(:disabled) {
+  background-color: var(--tool-accent-strong);
+}
+
+.next-app main :is(input, select, textarea):focus-visible {
+  outline-color: var(--tool-accent-border);
+}
+
+.next-app main [role='status'] {
+  animation: elisa-status-arrive 220ms ease-out both;
+}
+
+.layout-plate-grid {
+  grid-template-columns: minmax(0, 1.45fr) minmax(255px, .62fr);
+  align-items: start;
+}
+
+.plate-grid .well-square {
+  transition: background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+
+.plate-grid .well-square:hover {
+  position: relative;
+  z-index: 1;
+  transform: translateY(-2px) scale(1.05);
+  box-shadow: 0 4px 9px rgba(68, 43, 23, .2);
+}
+
+.plot-card {
+  border-radius: 8px;
+}
+
+@keyframes elisa-status-arrive {
+  from { opacity: .5; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 1120px) {
+  .layout-plate-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workflow-nav nav button,
+  .step-progress-track span,
+  .next-app main button,
+  .next-app main .file-button,
+  .next-app main > section,
+  .next-app main > .grid-2 > section,
+  .plate-grid .well-square {
+    transition: none;
+  }
+
+  .next-app main [role='status'] {
+    animation: none;
   }
 }

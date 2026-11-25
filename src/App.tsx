@@ -1,4 +1,5 @@
 import './App.css'
+import { ActionGlyph } from './ActionGlyph'
 import {
   useEffect,
   useMemo,
@@ -473,6 +474,7 @@ function App() {
         </p>
         <div className="actions">
           <button onClick={undo} disabled={!history.length}>
+            <ActionGlyph name="undo" />
             Undo
           </button>
           <button onClick={() => setResetAction('step')}>Reset step</button>
@@ -495,7 +497,21 @@ function App() {
                 ? 'Fictional practice experiment'
                 : 'One-plate analysis'}
             </p>
-            <h1>ELISA Analysis</h1>
+            <div className="tool-title-lockup">
+              <span className="tool-icon" aria-hidden="true">
+                <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <rect x="5.5" y="8.5" width="37" height="29" rx="6.5" stroke="currentColor" strokeWidth="1.8" />
+                  <path d="M12 15h24M12 21h24M12 27h24M12 33h24" stroke="currentColor" strokeWidth="1.1" opacity=".22" />
+                  <circle cx="13" cy="15" r="2.2" fill="currentColor" />
+                  <circle cx="19.4" cy="15" r="2.2" fill="currentColor" opacity=".82" />
+                  <circle cx="25.8" cy="15" r="2.2" fill="currentColor" opacity=".62" />
+                  <circle cx="32.2" cy="15" r="2.2" fill="currentColor" opacity=".42" />
+                  <path d="M14 32c5-2 6-7 10-8s7 1 11-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                  <path d="m32 18 3-1-.2 3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+              <h1>ELISA Analysis</h1>
+            </div>
             <p>
               Review the plate, explain your choices, then report the
               concentrations.
@@ -510,6 +526,7 @@ function App() {
               Open practice experiment
             </button>
             <label className="file-button">
+              <ActionGlyph name="open" />
               Open experiment
               <input
                 type="file"
@@ -517,9 +534,25 @@ function App() {
                 onChange={(e) => void onFile(e, 'experiment')}
               />
             </label>
-            <button onClick={() => void save()}>Save experiment</button>
+            <button onClick={() => void save()}><ActionGlyph name="save" />Save experiment</button>
           </div>
         </header>
+        <div className="step-progress">
+          <div className="step-progress-head">
+            <span>Step {step + 1} of {steps.length}</span>
+            <span>{steps[step]}</span>
+          </div>
+          <div
+            className="step-progress-track"
+            role="progressbar"
+            aria-label="ELISA analysis progress"
+            aria-valuemin={1}
+            aria-valuemax={steps.length}
+            aria-valuenow={step + 1}
+          >
+            <span style={{ width: `${((step + 1) / steps.length) * 100}%` }} />
+          </div>
+        </div>
         <div className="experiment-bar no-print">
           <label>
             Experiment name
@@ -823,6 +856,7 @@ function App() {
                 disabled={!canImport}
                 onClick={() => confirm(0)}
               >
+                  <ActionGlyph name="import" />
                 Confirm import and mapping
               </button>
             </section>
@@ -1480,6 +1514,7 @@ function App() {
                     )
                   }
                 >
+                  <ActionGlyph name="export" />
                   Download sample CSV
                 </button>
                 <button
@@ -1491,6 +1526,7 @@ function App() {
                     )
                   }
                 >
+                  <ActionGlyph name="export" />
                   Download sample TSV
                 </button>
                 <button
@@ -1502,6 +1538,7 @@ function App() {
                     )
                   }
                 >
+                  <ActionGlyph name="export" />
                   Download well review TSV
                 </button>
                 <button
@@ -1512,10 +1549,12 @@ function App() {
                     )
                   }
                 >
+                  <ActionGlyph name="export" />
                   Download Excel workbook
                 </button>
 
                 <button onClick={() => void save()}>
+                  <ActionGlyph name="save" />
                   Download experiment package
                 </button>
               </div>
