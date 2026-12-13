@@ -831,3 +831,197 @@ footer {
     animation: none;
   }
 }
+
+/* EasyLab Next assay desk. The Suite adds its own global navigation above this
+   view, so the module uses one calm workspace for plate decisions and results. */
+.next-app {
+  display: block;
+  min-height: 100dvh;
+  color: #30291f;
+  background:
+    linear-gradient(#71491f08 1px, transparent 1px),
+    linear-gradient(90deg, #71491f08 1px, transparent 1px),
+    #faf8f2;
+  background-size: 32px 32px;
+}
+.workflow-nav {
+  position: sticky;
+  z-index: 8;
+  top: var(--easylab-suite-shell-offset, 0px);
+  display: grid;
+  grid-template-columns: minmax(500px, 1fr) auto auto;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+  height: auto;
+  padding: 10px clamp(20px, 4vw, 64px);
+  overflow: visible;
+  color: #fbf3e7;
+  background: #3f3329;
+  border-bottom: 1px solid #ffffff20;
+}
+.workflow-nav > .brand,
+.workflow-nav > .eyebrow,
+.workflow-nav > details { display: none; }
+.workflow-nav nav { display: flex; gap: 4px; margin: 0; }
+.workflow-nav nav button {
+  flex: 1 1 0;
+  justify-content: center;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: #e6d9c8;
+  text-align: center;
+}
+.workflow-nav nav button:hover { transform: none; background: #ffffff10; }
+.workflow-nav button[aria-current='step'] {
+  color: #402b17;
+  background: #efc98f;
+  border-color: #efc98f;
+  box-shadow: none;
+}
+.workflow-nav .step-number { border: 0; color: inherit; }
+.workflow-nav .nav-note { margin: 0; color: #cbbca9; text-align: right; font-size: 12px; }
+.workflow-nav > .actions { display: flex; margin: 0; }
+.workflow-nav > .actions button,
+.workflow-nav > button { margin: 0; color: #f8efe2; border-color: #ffffff37; background: transparent; }
+.workflow-nav > button { display: none; }
+
+html[data-easylab-module] .workflow-nav { display: none !important; }
+html[data-easylab-module] .next-app { min-height: calc(100dvh - var(--easylab-suite-shell-offset, 0px)); }
+
+.next-app main {
+  width: min(1500px, calc(100% - clamp(32px, 7vw, 104px)));
+  max-width: none;
+  margin: 0 auto;
+  padding: clamp(30px, 5vw, 68px) 0 64px;
+}
+.page-header {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 420px);
+  align-items: end;
+  min-height: 155px;
+  margin: 0 0 22px;
+  padding: 0 0 30px;
+  border-bottom: 1px solid #ded5c7;
+}
+.page-header::after {
+  position: absolute;
+  right: min(35%, 420px);
+  bottom: 10px;
+  width: 150px;
+  height: 110px;
+  content: '';
+  opacity: .8;
+  background:
+    radial-gradient(circle at 23% 28%, #ddb276 0 5px, transparent 6px),
+    radial-gradient(circle at 42% 28%, #c7894c 0 5px, transparent 6px),
+    radial-gradient(circle at 61% 28%, #a96532 0 5px, transparent 6px),
+    radial-gradient(circle at 80% 28%, #74431f 0 5px, transparent 6px),
+    repeating-linear-gradient(90deg, transparent 0 16px, #6f4a2b 17px 18px) 8px 18px/130px 70px,
+    repeating-linear-gradient(0deg, transparent 0 14px, #6f4a2b 15px 16px) 8px 18px/130px 70px,
+    linear-gradient(145deg,#f1ddbd,#c99b65);
+  border: 2px solid #815833;
+  border-radius: 9px;
+  box-shadow: 9px 10px 0 #e7dccb;
+  pointer-events: none;
+}
+.page-header > div:first-child { position: relative; z-index: 1; max-width: 720px; }
+.page-header h1 {
+  margin: 0 0 8px;
+  color: #49321e;
+  font: 400 clamp(44px, 5vw, 70px)/.98 'Iowan Old Style', Georgia, serif;
+  letter-spacing: -.045em;
+}
+.page-header .tool-icon { display: none; }
+.page-header > div:first-child > p:last-child { color: #6b5b4b; font-size: 17px; }
+.page-header .actions { position: relative; z-index: 1; justify-content: flex-end; max-width: none; }
+.page-header .actions button,
+.page-header .actions .file-button { background: #fffefa; }
+
+.step-progress {
+  display: grid;
+  grid-template-columns: minmax(160px, .7fr) minmax(260px, 2fr);
+  align-items: center;
+  gap: 18px;
+  margin: 0 0 14px;
+  padding: 13px 18px;
+  border: 1px solid #d5c6b4;
+  border-radius: 12px;
+  background: #f4eadb;
+}
+.step-progress-head { margin: 0; }
+.step-progress-track { height: 7px; background: #ded0bd; }
+.step-progress-track span { background: linear-gradient(90deg,#8a5120,#d69b58); }
+.experiment-bar {
+  display: grid;
+  grid-template-columns: minmax(280px, 560px) auto auto;
+  gap: 14px;
+  margin: 0 0 30px;
+  padding: 0;
+  border: 0;
+}
+.experiment-bar label { max-width: none; }
+.experiment-bar input { min-height: 44px; }
+.experiment-bar .badge { align-self: end; min-height: 43px; display: inline-flex; align-items: center; }
+.experiment-bar .muted { align-self: end; padding-bottom: 11px; }
+.step-heading { margin: 0 0 15px; padding-left: 2px; }
+.step-heading h2 { margin: 3px 0 0; color: #4a321d; font: 400 36px/1.05 'Iowan Old Style', Georgia, serif; letter-spacing: -.035em; }
+
+.next-app main > section,
+.next-app main > .grid-2 > section,
+.next-app main .card {
+  margin-bottom: 18px;
+  padding: clamp(22px, 2.4vw, 34px);
+  border: 1px solid #ded5c7;
+  border-radius: 16px;
+  background: #fffefa;
+  box-shadow: 0 7px 25px #4f321510;
+}
+.next-app main > section:first-of-type { border-top: 4px solid #c78d4d; }
+.next-app main section section { padding: 18px 0 0; border: 0; border-top: 1px solid #e4dace; border-radius: 0; box-shadow: none; }
+.next-app main h3 { color: #4a321d; font-size: 22px; }
+.next-app main h2 { color: #4a321d; font: 400 32px/1.1 'Iowan Old Style', Georgia, serif; letter-spacing: -.03em; }
+.eyebrow { color: #8a5120; font-weight: 680; }
+
+.next-app main input,
+.next-app main select,
+.next-app main textarea {
+  min-height: 42px;
+  padding: 9px 12px;
+  border-color: #d3c7b9;
+  border-radius: 8px;
+  background: #fff;
+}
+.next-app main textarea { padding: 15px; line-height: 1.55; }
+.next-app main button,
+.next-app main .file-button { min-height: 40px; border-radius: 9px; }
+.next-app main button.primary { color: white; background: #8a5120; border-color: #8a5120; }
+.next-app main button.primary:hover:not(:disabled) { background: #693b17; }
+.table-scroll { border-color: #ddd1c2; border-radius: 10px; }
+thead th { color: #5e462e; background: #f4eadb; }
+.layout-plate-grid { gap: 28px; }
+.plate-grid-wrapper { padding: 12px; border-radius: 12px; background: #f8f2e9; }
+.panel { border: 1px solid #ddcfbd; border-radius: 12px; background: #f6eddf; }
+.notice { border-color: #bed4c4; background: #e8f3e7; color: #25513d; }
+
+@media (max-width: 1040px) {
+  .workflow-nav { grid-template-columns: 1fr; position: static; }
+  .workflow-nav .nav-note,.workflow-nav > .actions { display: none; }
+  .page-header { grid-template-columns: 1fr; }
+  .page-header::after { display: none; }
+  .page-header .actions { justify-content: flex-start; }
+  .experiment-bar { grid-template-columns: 1fr auto; }
+  .experiment-bar .muted { display: none; }
+}
+@media (max-width: 660px) {
+  .next-app main { width: calc(100% - 28px); padding-top: 25px; }
+  .workflow-nav nav { overflow-x: auto; }
+  .workflow-nav nav button { min-width: 130px; }
+  .page-header h1 { font-size: 42px; }
+  .page-header .actions { display: grid; width: 100%; }
+  .step-progress,.experiment-bar { grid-template-columns: 1fr; }
+}
