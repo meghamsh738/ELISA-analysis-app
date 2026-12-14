@@ -234,6 +234,16 @@ function App() {
   const selectedFitLevel = selectedFitWell?.standardLevel
     ? result.standards.find((s) => s.level === selectedFitWell.standardLevel) ?? null
     : null
+  const selectedFitWellKey = selectedFitWell?.wellId
+  useEffect(() => {
+    if (step !== 2 || !selectedFitWellKey) return
+    document.querySelector<HTMLButtonElement>(`[data-standard-well="${selectedFitWellKey}"]`)?.scrollIntoView({ block: 'nearest' })
+  }, [step, selectedFitWellKey])
+  const selectStandardLevel = (level: string) => {
+    const levelWells = standardWells.filter((well) => well.standardLevel === level)
+    const target = levelWells.find((well) => well.keep) ?? levelWells[0]
+    if (target) setSelectedFitWellId(target.wellId)
+  }
   const levels = [
     ...new Set(
       assigned
@@ -1084,7 +1094,13 @@ function App() {
                 {result.curve.status} · {result.curve.nLevels} fitted levels · R² {fmt(result.curve.r2)} · calibrated range {fmt(result.curve.minConcentration)}–{fmt(result.curve.maxConcentration)} {exp.settings.units}
               </p>
               <Suspense fallback={<p>Loading curve figures…</p>}>
-                <CalibrationPlots result={result} units={exp.settings.units} exports={ready} />
+                <CalibrationPlots
+                  result={result}
+                  units={exp.settings.units}
+                  exports={ready}
+                  selectedLevel={selectedFitWell?.standardLevel}
+                  onSelectLevel={selectStandardLevel}
+                />
               </Suspense>
               <details className="fit-data-details">
                 <summary>Standard level fit details</summary>
@@ -1109,7 +1125,7 @@ function App() {
                 {standardWells.map((w) => {
                   const level = result.standards.find((standard) => standard.level === w.standardLevel)
                   const included = w.keep && w.inputSignal !== null && !!level?.include && !!level?.eligible && !w.replicateWarning
-                  return <button key={w.wellId} className={selectedFitWell?.wellId === w.wellId ? 'selected' : ''} aria-pressed={selectedFitWell?.wellId === w.wellId} onClick={() => setSelectedFitWellId(w.wellId)}>
+                  return <button key={w.wellId} data-standard-well={w.wellId} className={selectedFitWell?.wellId === w.wellId ? 'selected' : ''} aria-pressed={selectedFitWell?.wellId === w.wellId} onClick={() => setSelectedFitWellId(w.wellId)}>
                     <span className="standard-well-id">{w.wellId}</span><span className="standard-well-name">{w.standardLevel || 'Unmapped standard'}</span><span className={`standard-well-status ${included ? 'included' : 'review'}`}>{included ? 'Included' : !w.keep ? 'Excluded' : 'Review'}</span>
                   </button>
                 })}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Plotly from 'plotly.js-basic-dist-min'
 import {
   evaluateCalibration,
@@ -15,6 +15,7 @@ function Plot({
   height = 420,
   exports = true,
   printReport = false,
+  onPointClick,
 }: {
   data: Record<string, unknown>[]
   layout: Record<string, unknown>
@@ -23,6 +24,7 @@ function Plot({
   height?: number
   exports?: boolean
   printReport?: boolean
+  onPointClick?: (curveNumber: number, pointNumber: number) => void
 }) {
   const element = useRef<HTMLDivElement>(null)
   const [error, setError] = useState('')
@@ -36,6 +38,16 @@ function Plot({
     const div = element.current
     if (!div) return
     let active = true
+    const graph = div as HTMLDivElement & {
+      on?: (event: string, handler: (event: { points?: { curveNumber?: number; pointNumber?: number }[] }) => void) => void
+      removeListener?: (event: string, handler: (event: { points?: { curveNumber?: number; pointNumber?: number }[] }) => void) => void
+    }
+    const handleClick = (event: { points?: { curveNumber?: number; pointNumber?: number }[] }) => {
+      const point = event.points?.[0]
+      if (point && Number.isInteger(point.curveNumber) && Number.isInteger(point.pointNumber)) {
+        onPointClick?.(point.curveNumber!, point.pointNumber!)
+      }
+    }
     void Plotly.react(
       div,
       data,
@@ -56,7 +68,9 @@ function Plot({
       },
     )
       .then(async () => {
-        if (!active || !printReport) return
+        if (!active) return
+        if (onPointClick) graph.on?.('plotly_click', handleClick)
+        if (!printReport) return
         // Prepare a vector figure with report dimensions before printing. Export
         // dimensions remain independent, and a stale figure cannot enable Print.
         const url = await Plotly.toImage(div, {
@@ -71,8 +85,9 @@ function Plot({
       })
     return () => {
       active = false
+      graph.removeListener?.('plotly_click', handleClick)
     }
-  }, [data, layout, height, printReport])
+  }, [data, layout, height, printReport, onPointClick])
   useEffect(() => {
     const div = element.current!
     let previousWidth = 0
@@ -285,10 +300,14 @@ export function CalibrationPlots({
   result,
   units,
   exports = false,
+  selectedLevel = null,
+  onSelectLevel,
 }: {
   result: ElisaAnalysisResult
   units: string
   exports?: boolean
+  selectedLevel?: string | null
+  onSelectLevel?: (level: string) => void
 }) {
   const plots = useMemo(() => {
     const included = result.standards.filter(
@@ -314,24 +333,40 @@ export function CalibrationPlots({
                 ((curve.maxConcentration! - curve.minConcentration!) * i) / 149,
           )
         : []
+    const markerStyle = (standards: typeof included) => ({
+      color: standards.map((standard) => standard.level === selectedLevel ? '#ec8731' : '#174cf5'),
+      size: standards.map((standard) => standard.level === selectedLevel ? 14 : 11),
+      line: {
+        color: standards.map((standard) => standard.level === selectedLevel ? '#7a3a12' : '#ffffff'),
+        width: standards.map((standard) => standard.level === selectedLevel ? 2 : 1.5),
+      },
+    })
     const data = [
       {
         type: 'scatter',
-        mode: 'markers',
+        mode: 'markers+text',
         x: included.map((s) => s.concentration),
         y: included.map((s) => s.meanResponse),
-        text: included.map((s) => s.level),
+        text: included.map((s) => s.level === selectedLevel ? s.level : ''),
+        customdata: included.map((s) => s.level),
+        textposition: 'top center',
+        textfont: { color: '#29364c', size: 12 },
         name: 'Retained standards',
-        marker: { color: '#174cf5', size: 9 },
+        marker: markerStyle(included),
+        hovertemplate: '<b>%{customdata}</b><br>Concentration %{x:.5g}<br>Mean response %{y:.5g}<extra>Retained standard</extra>',
       },
       {
         type: 'scatter',
-        mode: 'markers',
+        mode: 'markers+text',
         x: excluded.map((s) => s.concentration),
         y: excluded.map((s) => s.meanResponse),
-        text: excluded.map((s) => s.level),
+        text: excluded.map((s) => s.level === selectedLevel ? s.level : ''),
+        customdata: excluded.map((s) => s.level),
+        textposition: 'top center',
+        textfont: { color: '#7a3a12', size: 12 },
         name: 'Excluded standards',
-        marker: { color: '#a56429', symbol: 'x', size: 10 },
+        marker: { ...markerStyle(excluded), symbol: 'circle-open' },
+        hovertemplate: '<b>%{customdata}</b><br>Concentration %{x:.5g}<br>Mean response %{y:.5g}<extra>Excluded standard</extra>',
       },
       {
         type: 'scatter',
@@ -339,56 +374,110 @@ export function CalibrationPlots({
         x: xs,
         y: xs.map((x) => evaluateCalibration(curve.model!, x)),
         name: 'Fit',
-        line: { color: '#172033' },
+        line: { color: '#174cf5', width: 3 },
+        hoverinfo: 'skip',
       },
     ]
+    const residualValues = included.map((s) => s.meanResidual).filter((value): value is number => value !== null && Number.isFinite(value))
+    const signalScale = Math.max(1, ...included.flatMap((s) => [Math.abs(s.meanResponse ?? 0), Math.abs(s.predictedResponse ?? 0)]))
+    // A fitted straight line can leave machine-precision arithmetic noise around zero.
+    // Preserve the calculated values and only present those points at the chart's precision.
+    const residualDisplayFloor = Number.EPSILON * signalScale * 64
+    const residualsAtDisplayPrecision = residualValues.length > 0 && residualValues.every((value) => Math.abs(value) <= residualDisplayFloor)
+    const residualRange = Math.max(
+      ((curve.observedResponseMax ?? signalScale) - (curve.observedResponseMin ?? 0)) * 0.025,
+      signalScale * 0.005,
+      0.000001,
+    )
+    const residualData = [{
+      type: 'scatter',
+      mode: 'markers',
+      x: included.map((s) => s.concentration),
+      y: included.map((s) => residualsAtDisplayPrecision ? 0 : s.meanResidual),
+      text: included.map((s) => s.level === selectedLevel ? s.level : ''),
+      customdata: included.map((s) => s.level),
+      textposition: 'top center',
+      textfont: { color: '#29364c', size: 12 },
+      name: 'Standard means',
+      marker: markerStyle(included),
+      hovertemplate: '<b>%{customdata}</b><br>Concentration %{x:.5g}<br>Residual %{y:.5g}<extra>Standard mean</extra>',
+    }]
     return {
       data,
-      residual: [
-        {
-          type: 'scatter',
-          mode: 'markers',
-          x: included.map((s) => s.concentration),
-          y: included.map((s) => s.meanResidual),
-          text: included.map((s) => s.level),
-          marker: { color: '#174cf5', size: 9 },
-        },
-      ],
+      residual: residualData,
+      pointLevels: [included.map((standard) => standard.level), excluded.map((standard) => standard.level)],
+      residualsAtDisplayPrecision,
       layout: {
-        title: { text: 'Standard curve' },
+        title: { text: 'Standard curve', x: 0.02, xanchor: 'left', font: { size: 17 } },
         xaxis: {
           title: { text: `Concentration (${units || 'units required'})` },
           type: curve.model?.kind === '4pl' ? 'log' : 'linear',
+          automargin: true,
+          showline: true,
+          linecolor: '#cbd4e1',
+          gridcolor: '#edf0f5',
+          tickfont: { size: 12 },
         },
-        yaxis: { title: { text: 'Corrected absorbance' } },
-        legend: { orientation: 'h', y: -0.25 },
+        yaxis: {
+          title: { text: 'Corrected absorbance' },
+          automargin: true,
+          showline: true,
+          linecolor: '#cbd4e1',
+          gridcolor: '#edf0f5',
+          tickfont: { size: 12 },
+        },
+        legend: { orientation: 'h', y: -0.24, x: 0, font: { size: 12 } },
+        hovermode: 'closest',
       },
       residualLayout: {
-        title: { text: 'Standard residuals' },
+        title: { text: 'Standard residuals', x: 0.02, xanchor: 'left', font: { size: 15 } },
         xaxis: {
           title: { text: `Concentration (${units || 'units required'})` },
+          type: curve.model?.kind === '4pl' ? 'log' : 'linear',
+          automargin: true,
+          gridcolor: '#edf0f5',
         },
         yaxis: {
           title: { text: 'Observed − fitted absorbance' },
           zeroline: true,
+          zerolinecolor: '#708097',
+          zerolinewidth: 2,
+          gridcolor: '#edf0f5',
+          ...(residualsAtDisplayPrecision ? { range: [-residualRange, residualRange], tickformat: '.3f' } : {}),
         },
+        hovermode: 'closest',
       },
     }
-  }, [result, units])
+  }, [result, units, selectedLevel])
+  const selectCurvePoint = useCallback((curveNumber: number, pointNumber: number) => {
+    const level = plots.pointLevels[curveNumber]?.[pointNumber]
+    if (level) onSelectLevel?.(level)
+  }, [onSelectLevel, plots.pointLevels])
   return (
-    <div className="two-column">
+    <div className="calibration-figures">
       <Plot
         data={plots.data}
         layout={plots.layout}
         name="Standard curve"
+        width={1100}
+        height={470}
         exports={exports}
+        onPointClick={selectCurvePoint}
       />
-      <Plot
-        data={plots.residual}
-        layout={plots.residualLayout}
-        name="Standard residuals"
-        exports={exports}
-      />
+      <p className="curve-selection-hint">Select a standard point to inspect one of its plate wells. The selected point stays linked to the Standards list.</p>
+      <details className="residual-details">
+        <summary>Residual plot <span>{plots.residualsAtDisplayPrecision ? 'Values are within display precision of zero' : 'Review observed minus fitted response'}</span></summary>
+        {plots.residualsAtDisplayPrecision && <p className="residual-precision-note" role="status">Residuals are within floating-point display precision for this fit. They are shown on the zero line here. Exact values remain unchanged in fit details.</p>}
+        <Plot
+          data={plots.residual}
+          layout={plots.residualLayout}
+          name="Standard residuals"
+          width={900}
+          height={320}
+          exports={exports}
+          onPointClick={selectCurvePoint}
+        />
+      </details>
     </div>
   )
 }
