@@ -472,14 +472,6 @@ function App() {
           Revision {exp.revision}
           {exp.practice ? ' · Practice' : ''}
         </p>
-        <div className="actions">
-          <button onClick={undo} disabled={!history.length}>
-            <ActionGlyph name="undo" />
-            Undo
-          </button>
-          <button onClick={() => setResetAction('step')}>Reset step</button>
-        </div>
-        <button onClick={() => setResetAction('new')}>New experiment</button>
         <details>
           <summary>Local storage</summary>
           <p>
@@ -517,7 +509,7 @@ function App() {
               concentrations.
             </p>
           </div>
-          <div className="actions no-print">
+          <div className="actions experiment-actions no-print">
             <button
               onClick={() =>
                 hasInput ? setResetAction('practice') : restore(makePractice())
@@ -534,7 +526,13 @@ function App() {
                 onChange={(e) => void onFile(e, 'experiment')}
               />
             </label>
-            <button onClick={() => void save()}><ActionGlyph name="save" />Save experiment</button>
+            <button className="save-experiment" onClick={() => void save()}><ActionGlyph name="save" />Save experiment</button>
+            <button onClick={undo} disabled={!history.length}>
+              <ActionGlyph name="undo" />
+              Undo
+            </button>
+            <button onClick={() => setResetAction('step')}>Reset step</button>
+            <button onClick={() => setResetAction('new')}>New experiment</button>
           </div>
         </header>
         <div className="step-progress">
