@@ -190,6 +190,7 @@ function App() {
   const [initial] = useState(readInitial)
   const [exp, setExp] = useState(initial.experiment)
   const [step, setStep] = useState(0)
+  const [selectedFitWellId, setSelectedFitWellId] = useState<WellId96 | null>(null)
   const [history, setHistory] = useState<Experiment[]>([])
   const [notice, setNotice] = useState(initial.error)
   const [storageError, setStorageError] = useState('')
@@ -221,6 +222,18 @@ function App() {
     (id) => showEmpty || parsed.wells[id] || exp.wells[id].type !== 'Empty',
   )
   const assigned = Object.values(exp.wells).filter((w) => w.type !== 'Empty')
+  const standardWells = result.wells.filter((w) => w.type === 'Standard')
+  const standardWellsNeedingReview = standardWells.filter((w) => {
+    const level = result.standards.find((standard) => standard.level === w.standardLevel)
+    return !w.keep || w.inputSignal === null || !level?.include || !level?.eligible || w.replicateWarning
+  })
+  const selectedFitWell =
+    result.wells.find((w) => w.wellId === selectedFitWellId) ??
+    standardWells[0] ??
+    null
+  const selectedFitLevel = selectedFitWell?.standardLevel
+    ? result.standards.find((s) => s.level === selectedFitWell.standardLevel) ?? null
+    : null
   const levels = [
     ...new Set(
       assigned
@@ -446,126 +459,41 @@ function App() {
     levels.length > 0
   const ready = exp.approvals.slice(0, 3).every(Boolean)
   return (
-    <div className="next-app">
-      <aside className="workflow-nav no-print">
-        <div className="brand">
-          EL <span>EasyLab Next</span>
+    <div className="next-app elisa-app">
+      <main className="elisa-main">
+        <div className="experiment-toolbar no-print">
+          <label className="experiment-name">
+            <span>Experiment</span>
+            <input value={exp.name} onChange={(e) => change({ name: e.target.value }, 5)} />
+          </label>
+          <span className="saved-state" role="status">{storageError ? 'Save unavailable' : '✓ Saved locally'}</span>
+          <div className="experiment-actions no-print">
+            <button aria-label="Open practice experiment" onClick={() => hasInput ? setResetAction('practice') : restore(makePractice())}>Practice</button>
+            <label className="file-button"><ActionGlyph name="open" /> Open<input type="file" accept=".json" onChange={(e) => void onFile(e, 'experiment')} /></label>
+            <button aria-label="Save experiment" onClick={() => void save()}><ActionGlyph name="save" /> Save</button>
+            <button aria-label="Undo" onClick={undo} disabled={!history.length}><ActionGlyph name="undo" /> Undo</button>
+            <details className="more-actions">
+              <summary>More</summary>
+              <div className="more-actions-menu">
+                <button onClick={() => setResetAction('step')}>Reset step</button>
+                <button onClick={() => setResetAction('new')}>New experiment</button>
+              </div>
+            </details>
+          </div>
         </div>
-        <p className="eyebrow">ELISA Analysis</p>
-        <nav aria-label="Analysis steps">
-          {steps.map((name, i) => (
-            <button
-              key={name}
-              onClick={() => setStep(i)}
-              aria-current={step === i ? 'step' : undefined}
-            >
-              <span className="step-number">
-                {exp.approvals[i] ? '✓' : i + 1}
-              </span>
-              {name}
-            </button>
-          ))}
-        </nav>
-        <p className="nav-note">
-          One plate · local workspace
-          <br />
-          Revision {exp.revision}
-          {exp.practice ? ' · Practice' : ''}
-        </p>
-        <details>
-          <summary>Local storage</summary>
-          <p>
-            Browser or Next desktop profile storage is local to this device.
-            Download an experiment package for a portable backup. Original files
-            are unchanged.
-          </p>
-        </details>
-      </aside>
-      <main>
-        <header className="page-header">
-          <div>
-            <p className="eyebrow">
-              {exp.practice
-                ? 'Fictional practice experiment'
-                : 'One-plate analysis'}
-            </p>
-            <div className="tool-title-lockup">
-              <span className="tool-icon" aria-hidden="true">
-                <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <rect x="5.5" y="8.5" width="37" height="29" rx="6.5" stroke="currentColor" strokeWidth="1.8" />
-                  <path d="M12 15h24M12 21h24M12 27h24M12 33h24" stroke="currentColor" strokeWidth="1.1" opacity=".22" />
-                  <circle cx="13" cy="15" r="2.2" fill="currentColor" />
-                  <circle cx="19.4" cy="15" r="2.2" fill="currentColor" opacity=".82" />
-                  <circle cx="25.8" cy="15" r="2.2" fill="currentColor" opacity=".62" />
-                  <circle cx="32.2" cy="15" r="2.2" fill="currentColor" opacity=".42" />
-                  <path d="M14 32c5-2 6-7 10-8s7 1 11-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                  <path d="m32 18 3-1-.2 3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </span>
-              <h1>ELISA Analysis</h1>
-            </div>
-            <p>
-              Review the plate, explain your choices, then report the
-              concentrations.
-            </p>
-          </div>
-          <div className="actions experiment-actions no-print">
-            <button
-              onClick={() =>
-                hasInput ? setResetAction('practice') : restore(makePractice())
-              }
-            >
-              Open practice experiment
-            </button>
-            <label className="file-button">
-              <ActionGlyph name="open" />
-              Open experiment
-              <input
-                type="file"
-                accept=".json"
-                onChange={(e) => void onFile(e, 'experiment')}
-              />
-            </label>
-            <button className="save-experiment" onClick={() => void save()}><ActionGlyph name="save" />Save experiment</button>
-            <button onClick={undo} disabled={!history.length}>
-              <ActionGlyph name="undo" />
-              Undo
-            </button>
-            <button onClick={() => setResetAction('step')}>Reset step</button>
-            <button onClick={() => setResetAction('new')}>New experiment</button>
-          </div>
-        </header>
-        <div className="step-progress">
-          <div className="step-progress-head">
-            <span>Step {step + 1} of {steps.length}</span>
-            <span>{steps[step]}</span>
-          </div>
-          <div
-            className="step-progress-track"
-            role="progressbar"
-            aria-label="ELISA analysis progress"
-            aria-valuemin={1}
-            aria-valuemax={steps.length}
-            aria-valuenow={step + 1}
-          >
+        <div className="elisa-step-nav no-print">
+          <nav aria-label="Analysis steps">
+            {steps.map((name, i) => <button key={name} onClick={() => setStep(i)} aria-current={step === i ? 'step' : undefined}>
+              <span className="step-number">{exp.approvals[i] ? '✓' : i + 1}</span><span>{name}</span>
+            </button>)}
+          </nav>
+          <div className="step-progress-compact" role="progressbar" aria-label="ELISA analysis progress" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={step + 1}>
             <span style={{ width: `${((step + 1) / steps.length) * 100}%` }} />
           </div>
         </div>
-        <div className="experiment-bar no-print">
-          <label>
-            Experiment name
-            <input
-              value={exp.name}
-              onChange={(e) => change({ name: e.target.value }, 5)}
-            />
-          </label>
-          <span className="badge">
-            {exp.approvals.filter(Boolean).length}/5 reviewed
-          </span>
-          <span className="muted">
-            Local autosave{' '}
-            {allowAutosave && !storageError ? 'on' : 'unavailable'}
-          </span>
+        <div className="experiment-context no-print">
+          <span>{exp.practice ? 'Fictional practice experiment' : 'One-plate analysis'} · Revision {exp.revision}</span>
+          <span>{exp.approvals.filter(Boolean).length}/5 review steps complete</span>
         </div>
         {notice && (
           <div role="status" className="notice no-print">
@@ -585,7 +513,7 @@ function App() {
           <h2>{steps[step]}</h2>
         </div>
         {step === 0 && (
-          <>
+          <div className="workflow-stage import-stage">
             <section>
               <h3>Import reader output</h3>
               <p>
@@ -858,10 +786,10 @@ function App() {
                 Confirm import and mapping
               </button>
             </section>
-          </>
+          </div>
         )}
         {step === 1 && (
-          <>
+          <div className="workflow-stage settings-stage">
             {!exp.approvals[0] && (
               <p className="warning">
                 Confirm the imported rows and mapping first. You can still
@@ -1143,154 +1071,61 @@ function App() {
                 Confirm standards and blanks
               </button>
             </section>
-          </>
+          </div>
         )}
         {step === 2 && (
-          <>
-            <section>
-              <h3>Review technical replicates</h3>
-              <p>
-                A difference between wells is a prompt to investigate, not proof
-                that a reading should be removed. Any exclusion needs a specific
-                reason.
-              </p>
-              <label>
-                Replicate spread warning (absorbance)
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.01"
-                  value={exp.settings.replicateWarning}
-                  onChange={(e) =>
-                    settings({ replicateWarning: Number(e.target.value) })
-                  }
-                />
-              </label>
-              <Table
-                headers={[
-                  'Well',
-                  'Type / identity',
-                  'Keep',
-                  'Exclusion reason',
-                  'Input absorbance',
-                  'Corrected absorbance',
-                  'Review note',
-                ]}
-              >
-                {result.wells
-                  .filter((w) => w.type !== 'Empty')
-                  .map((w) => (
-                    <tr key={w.wellId}>
-                      <th scope="row">{w.wellId}</th>
-                      <td>
-                        {w.type} · {w.animalId || w.standardLevel}
-                      </td>
-                      <td>
-                        <input
-                          type="checkbox"
-                          aria-label={`Keep ${w.wellId}`}
-                          checked={w.keep}
-                          onChange={(e) =>
-                            well(w.wellId, { keep: e.target.checked })
-                          }
-                        />
-                      </td>
-                      <td>
-                        <input
-                          aria-label={`Exclusion reason ${w.wellId}`}
-                          value={exp.wells[w.wellId].exclusionReason ?? ''}
-                          onChange={(e) =>
-                            well(w.wellId, { exclusionReason: e.target.value })
-                          }
-                        />
-                      </td>
-                      <td>{fmt(w.inputSignal)}</td>
-                      <td>{fmt(w.correctedNet)}</td>
-                      <td>{w.message}</td>
-                    </tr>
-                  ))}
-              </Table>
-            </section>
-            <section>
-              <h3>Review the curve</h3>
-              <p className={result.curve.eligible ? 'notice' : 'warning'}>
-                {result.curve.status} · {result.curve.nLevels} fitted levels ·
-                R² {fmt(result.curve.r2)} · calibrated range{' '}
-                {fmt(result.curve.minConcentration)}–
-                {fmt(result.curve.maxConcentration)} {exp.settings.units}
+          <div className="fit-review-grid">
+            <section className="curve-review-panel">
+              <div className="curve-heading">
+                <div><p className="eyebrow">Step 3 · Review fit</p><h3>Standard curve</h3></div>
+                <span className={`curve-state ${result.curve.eligible ? 'eligible' : 'blocked'}`}>{result.curve.eligible ? 'Fit available' : 'Needs review'}</span>
+              </div>
+              <p className={result.curve.eligible ? 'notice curve-notice' : 'warning curve-notice'}>
+                {result.curve.status} · {result.curve.nLevels} fitted levels · R² {fmt(result.curve.r2)} · calibrated range {fmt(result.curve.minConcentration)}–{fmt(result.curve.maxConcentration)} {exp.settings.units}
               </p>
               <Suspense fallback={<p>Loading curve figures…</p>}>
-                <CalibrationPlots
-                  result={result}
-                  units={exp.settings.units}
-                  exports={ready}
-                />
+                <CalibrationPlots result={result} units={exp.settings.units} exports={ready} />
               </Suspense>
-              <Table
-                headers={[
-                  'Standard',
-                  'Retained / total wells',
-                  'Mean absorbance',
-                  'SD',
-                  'Spread warning',
-                  'Residual',
-                  'Back-calculated concentration',
-                  'Review note',
-                ]}
-              >
-                {result.standards.map((s) => (
-                  <tr key={s.level}>
-                    <th scope="row">{s.level}</th>
-                    <td>
-                      {s.retainedReplicateCount}/{s.totalReplicateCount}
-                    </td>
-                    <td>{fmt(s.meanResponse)}</td>
-                    <td>{fmt(s.sdResponse)}</td>
-                    <td>{s.replicateWarning ? 'Review spread' : '—'}</td>
-                    <td>{fmt(s.meanResidual)}</td>
-                    <td>{fmt(s.backCalculatedConcentration)}</td>
-                    <td>{s.message}</td>
-                  </tr>
-                ))}
-              </Table>
-              {result.issues.length > 0 && (
-                <details open>
-                  <summary>
-                    Quality checks are advisory; review the listed issues
-                  </summary>
-                  <ul>
-                    {result.issues.map((issue, i) => (
-                      <li key={i}>
-                        {issue.wellId || issue.level
-                          ? `${issue.wellId || issue.level}: `
-                          : ''}
-                        {issue.message}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-              {!exp.approvals[0] || !exp.approvals[1] ? (
-                <p className="warning">
-                  Upstream edits require fresh import/mapping and
-                  standards/blank confirmation before approving this fit.
-                </p>
-              ) : null}
-              <button
-                className="primary"
-                disabled={
-                  !exp.approvals[0] ||
-                  !exp.approvals[1] ||
-                  !result.curve.eligible ||
-                  result.issues.some((i) => i.severity === 'error')
-                }
-                onClick={() => confirm(2)}
-              >
-                Approve reviewed fit
-              </button>
+              <details className="fit-data-details">
+                <summary>Standard level fit details</summary>
+                <Table headers={['Standard', 'Retained / total wells', 'Mean absorbance', 'SD', 'Spread warning', 'Residual', 'Back-calculated concentration', 'Review note']}>
+                  {result.standards.map((s) => <tr key={s.level}><th scope="row">{s.level}</th><td>{s.retainedReplicateCount}/{s.totalReplicateCount}</td><td>{fmt(s.meanResponse)}</td><td>{fmt(s.sdResponse)}</td><td>{s.replicateWarning ? 'Review spread' : '—'}</td><td>{fmt(s.meanResidual)}</td><td>{fmt(s.backCalculatedConcentration)}</td><td>{s.message}</td></tr>)}
+                </Table>
+              </details>
+              <details className="fit-data-details">
+                <summary>Review all technical replicates</summary>
+                <p>A difference between wells is a prompt to investigate, not proof that a reading should be removed. Any exclusion needs a specific reason.</p>
+                <label className="replicate-threshold">Replicate spread warning (absorbance)<input type="number" min="0" max="100" step="0.01" value={exp.settings.replicateWarning} onChange={(e) => settings({ replicateWarning: Number(e.target.value) })} /></label>
+                <Table headers={['Well', 'Type / identity', 'Keep', 'Exclusion reason', 'Input absorbance', 'Corrected absorbance', 'Review note']}>
+                  {result.wells.filter((w) => w.type !== 'Empty').map((w) => <tr key={w.wellId}><th scope="row">{w.wellId}</th><td>{w.type} · {w.animalId || w.standardLevel}</td><td><input type="checkbox" aria-label={`Keep ${w.wellId}`} checked={w.keep} onChange={(e) => well(w.wellId, { keep: e.target.checked })} /></td><td><input aria-label={`Exclusion reason ${w.wellId}`} value={exp.wells[w.wellId].exclusionReason ?? ''} onChange={(e) => well(w.wellId, { exclusionReason: e.target.value })} /></td><td>{fmt(w.inputSignal)}</td><td>{fmt(w.correctedNet)}</td><td>{w.message}</td></tr>)}
+                </Table>
+              </details>
+              {result.issues.length > 0 && <details className="fit-data-details"><summary>Quality checks are advisory; review the listed issues</summary><ul>{result.issues.map((issue, i) => <li key={i}>{issue.wellId || issue.level ? `${issue.wellId || issue.level}: ` : ''}{issue.message}</li>)}</ul></details>}
+              {!exp.approvals[0] || !exp.approvals[1] ? <p className="warning">Upstream edits require fresh import/mapping and standards/blank confirmation before approving this fit.</p> : null}
             </section>
-          </>
+            <aside className="standard-inspector" aria-live="polite">
+              <div className="inspector-heading"><div><p className="eyebrow">Fit review</p><h3>Standards</h3></div><span className="review-count">{standardWellsNeedingReview.length} to review</span></div>
+              {standardWells.length ? <div className="standard-well-list" aria-label="Standard wells">
+                {standardWells.map((w) => {
+                  const level = result.standards.find((standard) => standard.level === w.standardLevel)
+                  const included = w.keep && w.inputSignal !== null && !!level?.include && !!level?.eligible && !w.replicateWarning
+                  return <button key={w.wellId} className={selectedFitWell?.wellId === w.wellId ? 'selected' : ''} aria-pressed={selectedFitWell?.wellId === w.wellId} onClick={() => setSelectedFitWellId(w.wellId)}>
+                    <span className="standard-well-id">{w.wellId}</span><span className="standard-well-name">{w.standardLevel || 'Unmapped standard'}</span><span className={`standard-well-status ${included ? 'included' : 'review'}`}>{included ? 'Included' : !w.keep ? 'Excluded' : 'Review'}</span>
+                  </button>
+                })}
+              </div> : <div className="sample-empty-state"><strong>No standards assigned</strong><p>Return to import &amp; mapping to identify standard wells.</p></div>}
+              {selectedFitWell && <div className="selected-standard-detail">
+                <h4>{selectedFitWell.wellId} <span>·</span> {selectedFitWell.standardLevel || 'Unmapped standard'}</h4>
+                <p className="standard-observation">{selectedFitWell.message || (selectedFitLevel?.eligible ? `Retained as a replicate for the ${selectedFitWell.standardLevel} curve level.` : 'Review this well before interpreting the fit.')}</p>
+                <dl className="well-measurements"><div><dt>Input signal</dt><dd>{fmt(selectedFitWell.inputSignal)}</dd></div><div><dt>Corrected signal</dt><dd>{fmt(selectedFitWell.correctedNet)}</dd></div>{selectedFitLevel && <div><dt>Back-calculated</dt><dd>{fmt(selectedFitLevel.backCalculatedConcentration)} {exp.settings.units}</dd></div>}</dl>
+                <label className="checkbox keep-standard"><input type="checkbox" aria-label={`Keep ${selectedFitWell.wellId}`} checked={selectedFitWell.keep} onChange={(e) => well(selectedFitWell.wellId, { keep: e.target.checked })} /> Keep this well</label>
+                {!selectedFitWell.keep && <label className="exclusion-reason">Reason for exclusion<input aria-label={`Exclusion reason ${selectedFitWell.wellId}`} value={exp.wells[selectedFitWell.wellId].exclusionReason ?? ''} onChange={(e) => well(selectedFitWell.wellId, { exclusionReason: e.target.value })} placeholder="Record a specific reason" /></label>}
+                {selectedFitLevel?.replicateWarning && <p className="warning">Replicate spread needs review. This warning alone does not remove a reading.</p>}
+                <button className="standards-settings-link" onClick={() => setStep(1)}>Review standard level settings</button>
+              </div>}
+              <button className="primary approve-fit" aria-label="Approve reviewed fit" disabled={!exp.approvals[0] || !exp.approvals[1] || !result.curve.eligible || result.issues.some((i) => i.severity === 'error')} onClick={() => confirm(2)}>Approve reviewed fit <span aria-hidden="true">→</span></button>
+            </aside>
+          </div>
         )}
         {step === 3 && (
           <section>
@@ -1317,7 +1152,7 @@ function App() {
           </section>
         )}
         {step === 4 && (
-          <>
+          <div className="workflow-stage export-stage">
             <section className="no-print">
               <h3>Figure settings</h3>
               <p>
@@ -1587,7 +1422,7 @@ function App() {
                 Confirm figures and export review
               </button>
             </section>
-          </>
+          </div>
         )}
         <footer className="no-print">
           EasyLab Next · local processing · one 96-well plate ·{' '}

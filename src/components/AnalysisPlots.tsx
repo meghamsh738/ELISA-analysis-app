@@ -42,7 +42,7 @@ function Plot({
       {
         paper_bgcolor: '#fff',
         plot_bgcolor: '#fff',
-        font: { family: 'Arial, sans-serif', size: 13, color: '#183b3a' },
+        font: { family: 'Arial, sans-serif', size: 13, color: '#172033' },
         margin: { l: 75, r: 25, t: 55, b: 75 },
         ...layout,
         autosize: false,
@@ -136,7 +136,7 @@ function Plot({
   )
 }
 const palette = [
-  '#087f8c',
+  '#174cf5',
   '#c26935',
   '#6355a4',
   '#418056',
@@ -322,7 +322,7 @@ export function CalibrationPlots({
         y: included.map((s) => s.meanResponse),
         text: included.map((s) => s.level),
         name: 'Retained standards',
-        marker: { color: '#087f8c', size: 9 },
+        marker: { color: '#174cf5', size: 9 },
       },
       {
         type: 'scatter',
@@ -339,7 +339,7 @@ export function CalibrationPlots({
         x: xs,
         y: xs.map((x) => evaluateCalibration(curve.model!, x)),
         name: 'Fit',
-        line: { color: '#163d3c' },
+        line: { color: '#172033' },
       },
     ]
     return {
@@ -351,7 +351,7 @@ export function CalibrationPlots({
           x: included.map((s) => s.concentration),
           y: included.map((s) => s.meanResidual),
           text: included.map((s) => s.level),
-          marker: { color: '#087f8c', size: 9 },
+          marker: { color: '#174cf5', size: 9 },
         },
       ],
       layout: {
