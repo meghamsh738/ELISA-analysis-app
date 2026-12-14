@@ -906,7 +906,7 @@ html[data-easylab-module] .next-app { min-height: calc(100dvh - var(--easylab-su
 }
 .page-header::after {
   position: absolute;
-  right: min(35%, 420px);
+  right: 580px;
   bottom: 10px;
   width: 150px;
   height: 110px;
@@ -1062,4 +1062,10 @@ thead th { color: #5e462e; background: #f4eadb; }
 }
 @media screen and (max-width: 535px) {
   .page-header .actions.experiment-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media screen and (min-width: 1411px) {
+  .next-app .page-header > div:first-child { max-width: calc(100% - 190px); }
+}
+@media screen and (max-width: 1410px) {
+  .next-app .page-header::after { display: none; }
 }
