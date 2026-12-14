@@ -518,10 +518,12 @@ function App() {
             {storageError}
           </p>
         )}
-        <div className="step-heading no-print">
-          <p className="eyebrow">Step {step + 1} of 5</p>
-          <h2>{steps[step]}</h2>
-        </div>
+        {step !== 2 && (
+          <div className="step-heading no-print">
+            <p className="eyebrow">Step {step + 1} of 5</p>
+            <h2>{steps[step]}</h2>
+          </div>
+        )}
         {step === 0 && (
           <div className="workflow-stage import-stage">
             <section>
