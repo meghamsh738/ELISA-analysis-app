@@ -32,7 +32,7 @@ export const delimited = (
   separator = '\t',
 ): string => {
   if (!rows.length) return ''
-  const keys = Object.keys(rows[0])
+  const keys = [...new Set(rows.flatMap((row) => Object.keys(row)))]
   const quote = (value: unknown) => {
     const cell = safeCell(value)
     return cell.includes(separator) || /["\r\n]/.test(cell)
@@ -43,6 +43,24 @@ export const delimited = (
     keys.map(quote).join(separator),
     ...rows.map((row) => keys.map((key) => quote(row[key])).join(separator)),
   ].join('\r\n')
+}
+const metadataColumns = (meta: Record<string, string> | undefined) =>
+  Object.fromEntries(
+    Object.entries(meta ?? {}).map(([key, value]) => [`Metadata: ${key}`, value]),
+  )
+const sampleMetadataColumns = (exp: Experiment, animalId: string) => {
+  const values = new Map<string, string[]>()
+  Object.values(exp.wells)
+    .filter((well) => well.type === 'Sample' && well.animalId?.trim() === animalId.trim())
+    .forEach((well) => Object.entries(well.meta ?? {}).forEach(([key, value]) => {
+      const existing = values.get(key) ?? []
+      if (!existing.includes(value)) existing.push(value)
+      values.set(key, existing)
+    }))
+  return Object.fromEntries([...values].map(([key, items]) => [
+    `Metadata: ${key}`,
+    items.length <= 1 ? (items[0] ?? '') : JSON.stringify(items),
+  ]))
 }
 export const sampleRows = (
   result: ElisaAnalysisResult,
@@ -65,6 +83,7 @@ export const sampleRows = (
     BlankRule: result.correction.blankRule,
     BlankOffset: result.correction.offset,
     InputMode: exp.settings.inputMode,
+    ...sampleMetadataColumns(exp, sample.animalId),
   }))
 export const wellRows = (
   result: ElisaAnalysisResult,
@@ -94,7 +113,34 @@ export const wellRows = (
     Eligible: well.eligible,
     Status: well.status,
     Reason: well.message,
+    ...metadataColumns(exp.wells?.[well.wellId]?.meta),
   }))
+export const sourceRows = (text: string): Record<string, unknown>[] =>
+  text.replace(/\r\n?/g, '\n').split('\n').map((line, i) => ({
+    Row: i + 1,
+    OriginalText: line,
+  }))
+export const workbookRows = (
+  result: ElisaAnalysisResult,
+  exp: Experiment,
+): Record<string, Record<string, unknown>[]> => ({
+  Samples: sampleRows(result, exp),
+  Wells: wellRows(result, exp),
+  Standards: result.standards.map((row) => ({ ...row })),
+  Settings: [{
+    ExperimentId: exp.id,
+    Revision: exp.revision,
+    Practice: exp.practice,
+    Preset: exp.preset,
+    AssaySettings: exp.settings,
+    GraphSettings: exp.graph,
+    Approvals: exp.approvals,
+    Correction: result.correction,
+    Curve: result.curve,
+  }],
+  'Original input': sourceRows(exp.readerText),
+  'Original sample table': sourceRows(exp.sampleText),
+})
 export const exportWorkbook = async (
   result: ElisaAnalysisResult,
   exp: Experiment,
@@ -109,7 +155,7 @@ export const exportWorkbook = async (
       sheet.addRow(['No rows'])
       return
     }
-    const headers = Object.keys(rows[0])
+    const headers = [...new Set(rows.flatMap((row) => Object.keys(row)))]
     sheet.columns = headers.map((key) => ({
       header: key,
       key,
@@ -139,31 +185,7 @@ export const exportWorkbook = async (
       to: { row: rows.length + 1, column: headers.length },
     }
   }
-  add('Samples', sampleRows(result, exp))
-  add('Wells', wellRows(result, exp))
-  add(
-    'Standards',
-    result.standards.map((row) => ({ ...row })),
-  )
-  add('Settings', [
-    {
-      ExperimentId: exp.id,
-      Revision: exp.revision,
-      Practice: exp.practice,
-      Preset: exp.preset,
-      AssaySettings: exp.settings,
-      GraphSettings: exp.graph,
-      Approvals: exp.approvals,
-      Correction: result.correction,
-      Curve: result.curve,
-    },
-  ])
-  add(
-    'Original input',
-    exp.readerText
-      .split(/\r?\n/)
-      .map((line, i) => ({ Row: i + 1, OriginalText: line })),
-  )
+  Object.entries(workbookRows(result, exp)).forEach(([name, rows]) => add(name, rows))
   const buffer = await workbook.xlsx.writeBuffer()
   download(
     new Uint8Array(buffer),

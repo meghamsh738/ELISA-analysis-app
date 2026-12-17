@@ -243,6 +243,8 @@ type CurveWork = {
 
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 const nonblank = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
+const sourceNonblank = (value: unknown): string =>
+  typeof value === 'string' && value.trim() ? value : ''
 const roundMedian = (values: number[]): number | null => {
   if (!values.length) return null
   const sorted = [...values].sort((a, b) => a - b)
@@ -350,8 +352,8 @@ export const analyzeElisa = (
     const base: MutableWell = {
       wellId,
       type: assignment.type,
-      animalId: nonblank(assignment.animalId),
-      group: nonblank(assignment.group),
+      animalId: sourceNonblank(assignment.animalId),
+      group: sourceNonblank(assignment.group),
       standardLevel: nonblank(assignment.standardLevel),
       keep: Boolean(assignment.keep),
       exclusionReason,
@@ -722,10 +724,11 @@ export const analyzeElisa = (
 
   const groupsByAnimal = new Map<string, Set<string>>()
   for (const row of mutableWells) {
-    if (row.type !== 'Sample' || !row.animalId) continue
-    const groups = groupsByAnimal.get(row.animalId) ?? new Set<string>()
-    groups.add(row.group)
-    groupsByAnimal.set(row.animalId, groups)
+    const animalKey = nonblank(row.animalId)
+    if (row.type !== 'Sample' || !animalKey) continue
+    const groups = groupsByAnimal.get(animalKey) ?? new Set<string>()
+    groups.add(nonblank(row.group))
+    groupsByAnimal.set(animalKey, groups)
   }
   const conflictedAnimals = new Set<string>()
   for (const [animalId, groups] of groupsByAnimal) {
@@ -738,13 +741,14 @@ export const analyzeElisa = (
 
   for (const row of mutableWells) {
     if (row.type !== 'Sample' || row.status === 'excluded' || row.status === 'missing-exclusion-reason' || row.status === 'invalid-reading' || row.status === 'missing-reading') continue
-    if (!row.animalId) {
+    const animalKey = nonblank(row.animalId)
+    if (!animalKey) {
       row.status = 'missing-sample-id'
       row.message = 'Assign an animal or sample ID before quantifying.'
       addIssue({ severity: 'error', code: 'missing-sample-id', message: row.message, wellId: row.wellId })
       continue
     }
-    if (conflictedAnimals.has(row.animalId)) {
+    if (conflictedAnimals.has(animalKey)) {
       row.status = 'identity-conflict'
       row.message = 'This animal has conflicting group labels across its sample wells.'
       continue
@@ -807,8 +811,9 @@ export const analyzeElisa = (
 
   const technicalGroups = new Map<string, MutableWell[]>()
   for (const row of mutableWells) {
-    if (row.type !== 'Sample' || !row.keep || !row.animalId || row.dilutionFactor === null || row.correctedNet === null || conflictedAnimals.has(row.animalId)) continue
-    const key = JSON.stringify([row.animalId, row.dilutionFactor])
+    const animalKey = nonblank(row.animalId)
+    if (row.type !== 'Sample' || !row.keep || !animalKey || row.dilutionFactor === null || row.correctedNet === null || conflictedAnimals.has(animalKey)) continue
+    const key = JSON.stringify([animalKey, row.dilutionFactor])
     const group = technicalGroups.get(key) ?? []
     group.push(row)
     technicalGroups.set(key, group)
@@ -838,8 +843,9 @@ export const analyzeElisa = (
 
   const sampleGroups = new Map<string, MutableWell[]>()
   for (const row of mutableWells) {
-    if (row.type !== 'Sample' || !row.animalId) continue
-    const key = JSON.stringify([row.animalId, row.group])
+    const animalKey = nonblank(row.animalId)
+    if (row.type !== 'Sample' || !animalKey) continue
+    const key = JSON.stringify([animalKey, nonblank(row.group)])
     const group = sampleGroups.get(key) ?? []
     group.push(row)
     sampleGroups.set(key, group)
@@ -857,7 +863,7 @@ export const analyzeElisa = (
       : null
     const mean = eligible ? values.reduce((sum, value) => sum + value, 0) / eligible : null
     const messages = Array.from(new Set(groupRows.filter((row) => !row.eligible && row.message).map((row) => row.message)))
-    const isConflict = conflictedAnimals.has(first.animalId)
+    const isConflict = conflictedAnimals.has(nonblank(first.animalId))
     const status: ElisaStatus = isConflict ? 'identity-conflict' : partial ? 'partial-replicates' : eligible && replicateWarning ? 'warning' : eligible ? 'ready' : 'no-eligible-replicates'
     samples.push({
       animalId: first.animalId,

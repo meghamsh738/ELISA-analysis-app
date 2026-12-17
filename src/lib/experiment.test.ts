@@ -11,7 +11,7 @@ import {
   revise,
   validateExperiment,
 } from './experiment'
-import { delimited, sampleRows, wellRows } from './export'
+import { delimited, sampleRows, wellRows, workbookRows } from './export'
 
 describe('ELISA experiment packages and shared exports', () => {
   it('round trips original input, review choices, noncontiguous standards and figure settings', async () => {
@@ -115,5 +115,38 @@ describe('ELISA experiment packages and shared exports', () => {
     expect(delimited([{ Sample: '=SUM(1,2)', Concentration: -1 }])).toContain(
       "'=SUM(1,2)\t-1",
     )
+  })
+  it('keeps sample metadata and the untouched sample source in exports', () => {
+    const experiment = makePractice()
+    experiment.sampleText = 'Animal ID\tGroup\tNote\n 007 \t Control \t\n008\tTreatment\t tail  '
+    for (const id of ['A3', 'A4'] as const) {
+      experiment.wells[id].animalId = ' 007 '
+      experiment.wells[id].group = ' Control '
+      experiment.wells[id].meta = {
+        'Animal ID': ' 007 ',
+        Group: ' Control ',
+        Note: '',
+        Batch: ' batch A ',
+      }
+    }
+    const result = analyzeElisa(
+      experiment.wells,
+      parseElisaReaderText(experiment.readerText).wells,
+      experiment.settings,
+    )
+    const wells = wellRows(result, experiment)
+    const sourceWell = wells.find((row) => row.Well === 'A3')!
+    expect(sourceWell.SampleId).toBe(' 007 ')
+    expect(sourceWell['Metadata: Note']).toBe('')
+    expect(sourceWell['Metadata: Batch']).toBe(' batch A ')
+    const rows = workbookRows(result, experiment)
+    expect(rows['Original sample table']).toEqual([
+      { Row: 1, OriginalText: 'Animal ID\tGroup\tNote' },
+      { Row: 2, OriginalText: ' 007 \t Control \t' },
+      { Row: 3, OriginalText: '008\tTreatment\t tail  ' },
+    ])
+    expect(rows.Samples.find((row) => row.SampleId === ' 007 ')?.['Metadata: Note']).toBe('')
+    expect(delimited(rows.Samples, ',')).toContain('Metadata: Batch')
+    expect(delimited(rows.Samples, ',')).toContain(' batch A ')
   })
 })

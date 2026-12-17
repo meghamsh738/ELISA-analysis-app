@@ -255,19 +255,18 @@ export function LayoutTab({
 
     for (let i = 0; i < table.rows.length; i += 1) {
       const row = table.rows[i]
-      const animalId = (row[animalIdCol] ?? '').trim()
-      if (!animalId) continue
+      const animalId = row[animalIdCol] ?? ''
+      if (!animalId.trim()) continue
 
-      const group = groupCol >= 0 ? (row[groupCol] ?? '').trim() : ''
-      const dilutionRaw = dilutionCol >= 0 ? (row[dilutionCol] ?? '').trim() : ''
+      const group = groupCol >= 0 ? (row[groupCol] ?? '') : ''
+      const dilutionRaw = dilutionCol >= 0 ? (row[dilutionCol] ?? '') : ''
       const parsedDilution = dilutionCol >= 0 ? parseDilutionFactor(dilutionRaw) : null
-      const dilutionFactor = parsedDilution ?? (dilutionRaw ? undefined : 1)
-      if (dilutionCol >= 0 && dilutionRaw && parsedDilution === null) dilutionParseFailures += 1
+      const hasDilution = Boolean(dilutionRaw.trim())
+      const dilutionFactor = parsedDilution ?? (hasDilution ? undefined : 1)
+      if (dilutionCol >= 0 && hasDilution && parsedDilution === null) dilutionParseFailures += 1
       const meta: Record<string, string> = {}
       table.headers.forEach((h, idx) => {
-        const cell = (row[idx] ?? '').trim()
-        if (!cell) return
-        meta[h] = cell
+        meta[h] = row[idx] ?? ''
       })
 
       const targetWell = emptyWellIds[cursor]
@@ -279,9 +278,9 @@ export function LayoutTab({
         type: 'Sample',
         keep: true,
         animalId,
-        group: group || undefined,
+        group: group.trim() ? group : undefined,
         dilutionFactor,
-        dilutionText: dilutionRaw || '1',
+        dilutionText: hasDilution ? dilutionRaw : '1',
         meta,
       }
     }

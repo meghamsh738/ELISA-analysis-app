@@ -115,6 +115,19 @@ test('malformed dilution and original reader rows stay visible until corrected',
   ).toBeDisabled()
 })
 
+test('sample paste keeps exact IDs and blank metadata when filling wells', async ({ page }) => {
+  await practice(page)
+  await page.locator('summary').filter({ hasText: 'Arrange samples, standards and blanks on the plate' }).click()
+  await replaceGrid(
+    page,
+    'Sample table',
+    'Animal ID\tGroup\tDilution\tNote\n 007 \t Control \t2\t',
+  )
+  await page.getByRole('button', { name: 'Fill empty wells' }).click()
+  await expect(page.getByLabel('Sample F1', { exact: true })).toHaveValue(' 007 ')
+  await expect(page.getByLabel('Group F1', { exact: true })).toHaveValue(' Control ')
+})
+
 test('blank toggle and well review exports use the same offset; upstream edits invalidate review', async ({
   page,
 }) => {

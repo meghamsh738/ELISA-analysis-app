@@ -43,17 +43,17 @@ const parseRows = (text: string, sep: TableText['separator']): string[][] => {
       } else if (quoted || !cell.trim()) quoted = !quoted
       else cell += char
     } else if (char === delimiter && !quoted) {
-      row.push(cell.trim())
+      row.push(cell)
       cell = ''
     } else if (char === '\n' && !quoted) {
-      row.push(cell.trim())
-      if (row.some((value) => value)) rows.push(row)
+      row.push(cell)
+      if (row.some((value) => value.trim())) rows.push(row)
       row = []
       cell = ''
     } else cell += char
   }
-  row.push(cell.trim())
-  if (row.some((value) => value)) rows.push(row)
+  row.push(cell)
+  if (row.some((value) => value.trim())) rows.push(row)
   return rows
 }
 
@@ -61,8 +61,8 @@ export const parseTableText = (
   text: string,
   options: ParseOptions,
 ): TableText => {
-  const trimmed = text.replace(/\r/g, '').trim()
-  if (!trimmed) {
+  const source = text.replace(/\r/g, '')
+  if (!source.trim()) {
     return {
       headers: [],
       rows: [],
@@ -72,8 +72,8 @@ export const parseTableText = (
     }
   }
 
-  const separator = detectSeparator(trimmed)
-  const rawRows = parseRows(trimmed, separator)
+  const separator = detectSeparator(source)
+  const rawRows = parseRows(source, separator)
   const maxColumns = rawRows.reduce((max, row) => Math.max(max, row.length), 0)
 
   const normalized = rawRows.map((row) => {
