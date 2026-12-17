@@ -7,6 +7,26 @@ const practice = async (page: Page) => {
   await page.getByRole('button', { name: 'Open practice experiment' }).click()
   await expect(page.getByText('28 reader rows', { exact: true })).toBeVisible()
 }
+const gridValue = async (page: Page, label: string) => {
+  const grid = page.getByRole('grid', { name: label })
+  const rows = await grid.locator('tbody tr').evaluateAll((items) => items.map((row) =>
+    Array.from(row.querySelectorAll('td input')).map((input) => (input as HTMLInputElement).value).join('\t'),
+  ))
+  return rows.join('\n')
+}
+const replaceGrid = async (page: Page, label: string, value: string) => {
+  const grid = page.getByRole('grid', { name: label })
+  await grid.getByRole('textbox', { name: 'A1', exact: true }).focus()
+  await grid.evaluate((element, source) => {
+    const data = new DataTransfer()
+    data.setData('text/plain', source)
+    element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }))
+  }, value)
+}
+const openNewExperimentDialog = async (page: Page) => {
+  await page.locator('summary').filter({ hasText: /^More$/ }).click()
+  await page.getByRole('button', { name: 'New experiment', exact: true }).click()
+}
 const review = async (page: Page) => {
   await page.getByRole('button', { name: 'Confirm import and mapping' }).click()
   await page
@@ -56,13 +76,9 @@ test('reviewed concentrations, graph points, exports and package reopen agree', 
       (s: { eligible: boolean }) => s.eligible,
     ),
   ).toHaveLength(6)
-  await page
-    .getByRole('button', { name: 'New experiment', exact: true })
-    .click()
+  await openNewExperimentDialog(page)
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
-  await page
-    .getByLabel('Open experiment', { exact: true })
-    .setInputFiles(pkgPath)
+  await page.locator('input[type="file"][accept=".json"]').setInputFiles(pkgPath)
   await page.getByRole('button', { name: /Graphs & export/ }).click()
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue(
     'Saved ELISA figure',
@@ -86,10 +102,8 @@ test('malformed dilution and original reader rows stay visible until corrected',
     '1:foo',
   )
   await page.getByLabel('Dilution A3', { exact: true }).fill('2')
-  const text = await page.getByLabel('Reader output').inputValue()
-  await page
-    .getByLabel('Reader output')
-    .fill(`${text}\nA3\tbad\t0.05\nZ99\t1\t0.05`)
+  const text = await gridValue(page, 'Reader output')
+  await replaceGrid(page, 'Reader output', `${text}\nA3\tbad\t0.05\nZ99\t1\t0.05`)
   await page
     .getByText('Preview all original reader rows', { exact: true })
     .click()
@@ -147,7 +161,7 @@ test('already blank-corrected input cannot receive a second blank subtraction', 
   page,
 }) => {
   await practice(page)
-  const raw = await page.getByLabel('Reader output').inputValue()
+  const raw = await gridValue(page, 'Reader output')
   const corrected = raw
     .split('\n')
     .slice(1)
@@ -155,9 +169,7 @@ test('already blank-corrected input cannot receive a second blank subtraction', 
       const [well, a, b] = line.split('\t')
       return `${well}\tbad\t${b}\t${Number(a) - Number(b) - 0.1}`
     })
-  await page
-    .getByLabel('Reader output')
-    .fill(['Well\t450\t570\tNet', ...corrected].join('\n'))
+  await replaceGrid(page, 'Reader output', ['Well\t450\t570\tNet', ...corrected].join('\n'))
   await page.getByLabel('Input correction state').selectOption('blankCorrected')
   await expect(
     page.getByRole('button', { name: 'Confirm import and mapping' }),
@@ -207,9 +219,7 @@ test('narrow viewport keeps controls, keyboard focus and the figure within the w
   await expect(
     page.getByRole('button', { name: 'Download sample TSV' }),
   ).toBeFocused()
-  await page
-    .getByRole('button', { name: 'New experiment', exact: true })
-    .click()
+  await openNewExperimentDialog(page)
   await expect(page.getByRole('alertdialog')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Keep working' })).toBeFocused()
   await page.keyboard.press('Shift+Tab')

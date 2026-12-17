@@ -44,6 +44,8 @@ import {
   wellRows,
 } from './lib/export'
 import { LayoutTab } from './tabs/LayoutTab'
+import { PasteGrid } from './paste-grid/PasteGrid'
+import { parseGrid } from './paste-grid/paste-grid.js'
 const CalibrationPlots = lazy(() =>
   import('./components/AnalysisPlots').then((module) => ({
     default: module.CalibrationPlots,
@@ -214,6 +216,34 @@ function App() {
     () => parseElisaReaderText(exp.readerText, exp.settings.inputMode),
     [exp.readerText, exp.settings.inputMode],
   )
+  const readerGridIssues = useMemo(() => {
+    const sourceRows = parseGrid(exp.readerText)
+    const headings = (sourceRows[0] ?? []).map((value) =>
+      value.trim().toLowerCase().replace(/[ _-]/g, ''),
+    )
+    const wellColumn = headings.findIndex((value) =>
+      ['well', 'wellid', 'position', 'wellposition'].includes(value),
+    )
+    const column450 = headings.findIndex((value) => /450/.test(value))
+    const column570 = headings.findIndex((value) => /570/.test(value))
+    const signalColumn = headings.findIndex((value) =>
+      ['absorbance', 'net', 'value', 'corrected', 'signal'].includes(value),
+    )
+    return parsed.rows.flatMap((row) => row.issues.map((message) => {
+      const col = /450/.test(message)
+        ? column450
+        : /570/.test(message)
+          ? column570
+          : /absorbance|net|signal|value/i.test(message)
+            ? signalColumn
+            : wellColumn
+      return {
+        row: Math.max(0, row.row - 1),
+        col: Math.max(0, col),
+        message,
+      }
+    }))
+  }, [exp.readerText, parsed.rows])
   const result = useMemo(
     () => analyzeElisa(exp.wells, parsed.wells, exp.settings),
     [exp.wells, parsed, exp.settings],
@@ -571,11 +601,14 @@ function App() {
                   </select>
                 </label>
               </div>
-              <textarea
-                aria-label="Reader output"
+              <PasteGrid
+                id="elisa-reader-grid"
+                label="Reader output"
                 value={exp.readerText}
-                onChange={(e) => change({ readerText: e.target.value })}
-                rows={7}
+                onChange={(readerText) => change({ readerText })}
+                issues={readerGridIssues}
+                hasHeader
+                minColumns={3}
                 placeholder={'Well\t450\t570\nA1\t0.72\t0.05'}
               />
               <p className="muted">

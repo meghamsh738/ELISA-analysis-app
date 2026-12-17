@@ -9,6 +9,7 @@ import {
 } from '../lib/plate96'
 import { guessColumnIndex, parseTableText, type TableText } from '../lib/tableText'
 import { ActionGlyph } from '../ActionGlyph'
+import { PasteGrid } from '../paste-grid/PasteGrid'
 
 const CONTROL_COLORS: Record<WellType, string> = {
   Sample: '#1F5BFF',
@@ -149,6 +150,16 @@ export function LayoutTab({
   ])
 
   const sampleCount = table.rows.length
+  const sampleGridIssues = useMemo(() => table.rows.flatMap((row, rowIndex) => {
+    const sourceRow = rowIndex + (sampleHasHeader ? 1 : 0)
+    if (animalIdCol < 0 || !row[animalIdCol]?.trim()) {
+      return [{ row: sourceRow, col: Math.max(0, animalIdCol), message: 'Enter a sample ID.' }]
+    }
+    if (dilutionCol >= 0 && row[dilutionCol]?.trim() && parseDilutionFactor(row[dilutionCol]) === null) {
+      return [{ row: sourceRow, col: dilutionCol, message: 'Enter a positive dilution factor.' }]
+    }
+    return []
+  }), [table.rows, sampleHasHeader, animalIdCol, dilutionCol])
   const filledSamples = Object.values(wells).filter((w) => w.type === 'Sample').length
   const filledStandards = Object.values(wells).filter((w) => w.type === 'Standard').length
   const filledBlanks = Object.values(wells).filter((w) => w.type === 'Blank').length
@@ -366,23 +377,15 @@ export function LayoutTab({
             </div>
           </div>
 
-          <div className="field-row">
-            <label className="toggle">
-              <input
-                type="checkbox"
-                checked={sampleHasHeader}
-                onChange={(e) => onChangeSampleHasHeader(e.target.checked)}
-                data-testid="sample-header-toggle"
-              />
-              <span className="toggle-ui" />
-              <span className="toggle-label">First row is headers</span>
-            </label>
-          </div>
-
-          <textarea
-            className="textarea large"
+          <PasteGrid
+            id="elisa-sample-grid"
+            label="Sample table"
             value={sampleText}
-            onChange={(e) => onChangeSampleText(e.target.value)}
+            onChange={onChangeSampleText}
+            hasHeader={sampleHasHeader}
+            onHeaderChange={onChangeSampleHasHeader}
+            issues={sampleGridIssues}
+            minColumns={4}
             placeholder={`Example:\n1\tC571\tSaline\tFemale\n2\tC572\tLPS\tMale`}
           />
 
